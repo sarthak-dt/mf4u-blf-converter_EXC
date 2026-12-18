@@ -1,0 +1,203 @@
+{
+  "components": [
+    {
+      "bom-ref": "BomRef.22107298675000986.2376667015827253",
+      "name": "asammdf",
+      "type": "library",
+      "version": "8.8.33"
+    },
+    {
+      "bom-ref": "BomRef.2580348458024939.2635243169584366",
+      "name": "attrs",
+      "type": "library",
+      "version": "26.1.0"
+    },
+    {
+      "bom-ref": "BomRef.016074901447144407.13254615875069364",
+      "name": "canmatrix",
+      "type": "library",
+      "version": "1.2"
+    },
+    {
+      "bom-ref": "BomRef.5399734808422411.8555219420792349",
+      "name": "chardet",
+      "type": "library",
+      "version": "7.7.0"
+    },
+    {
+      "bom-ref": "BomRef.21867977708747977.543739032730077",
+      "name": "click",
+      "type": "library",
+      "version": "8.5.1"
+    },
+    {
+      "bom-ref": "BomRef.9300411911052899.6362909521103124",
+      "name": "deflate",
+      "type": "library",
+      "version": "0.9.0"
+    },
+    {
+      "bom-ref": "BomRef.3704866498227809.8268885484294807",
+      "name": "isal",
+      "type": "library",
+      "version": "1.9.1"
+    },
+    {
+      "bom-ref": "BomRef.9751863934365869.6861096634154996",
+      "name": "lxml",
+      "type": "library",
+      "version": "6.1.3"
+    },
+    {
+      "bom-ref": "BomRef.14594041878901864.8110172171074976",
+      "name": "lz4",
+      "type": "library",
+      "version": "4.4.5"
+    },
+    {
+      "bom-ref": "BomRef.08240667151462877.08343338997475236",
+      "name": "numexpr",
+      "type": "library",
+      "version": "2.14.2"
+    },
+    {
+      "bom-ref": "BomRef.9284118856339655.3968436600681654",
+      "name": "numpy",
+      "type": "library",
+      "version": "2.5.5"
+    },
+    {
+      "bom-ref": "BomRef.7378887210286785.8707977160470194",
+      "name": "pandas",
+      "type": "library",
+      "version": "3.1.1"
+    },
+    {
+      "bom-ref": "BomRef.6256480176177133.4992937520789531",
+      "name": "psutil",
+      "type": "library",
+      "version": "7.2.2"
+    },
+    {
+      "bom-ref": "BomRef.9655619248822075.6144410564469012",
+      "name": "python-dateutil",
+      "type": "library",
+      "version": "4.0.0"
+    },
+    {
+      "bom-ref": "BomRef.47686090609497356.28275987086060905",
+      "name": "typing-extensions",
+      "type": "library",
+      "version": "4.16.0"
+    },
+    {
+      "bom-ref": "BomRef.5701120866626946.5934482999224513",
+      "name": "tzdata",
+      "type": "library",
+      "version": "2026.6"
+    },
+    {
+      "bom-ref": "BomRef.36145169854225234.7150670467096701",
+      "name": "zstd",
+      "type": "library",
+      "version": "1.5.7.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/packaging@26.3",
+      "name": "packaging",
+      "type": "library",
+      "version": "26.3",
+      "purl": "pkg:pypi/packaging@26.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/python-can@4.6.1",
+      "name": "python-can",
+      "type": "library",
+      "version": "4.6.1",
+      "purl": "pkg:pypi/python-can@4.6.1",
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-only"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/wrapt@1.17.3",
+      "name": "wrapt",
+      "type": "library",
+      "version": "1.17.3",
+      "purl": "pkg:pypi/wrapt@1.17.3",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "BomRef.016074901447144407.13254615875069364"
+    },
+    {
+      "ref": "BomRef.08240667151462877.08343338997475236"
+    },
+    {
+      "ref": "BomRef.14594041878901864.8110172171074976"
+    },
+    {
+      "ref": "BomRef.21867977708747977.543739032730077"
+    },
+    {
+      "ref": "BomRef.22107298675000986.2376667015827253"
+    },
+    {
+      "ref": "BomRef.2580348458024939.2635243169584366"
+    },
+    {
+      "ref": "BomRef.36145169854225234.7150670467096701"
+    },
+    {
+      "ref": "BomRef.3704866498227809.8268885484294807"
+    },
+    {
+      "ref": "BomRef.47686090609497356.28275987086060905"
+    },
+    {
+      "ref": "BomRef.5399734808422411.8555219420792349"
+    },
+    {
+      "ref": "BomRef.5701120866626946.5934482999224513"
+    },
+    {
+      "ref": "BomRef.6256480176177133.4992937520789531"
+    },
+    {
+      "ref": "BomRef.7378887210286785.8707977160470194"
+    },
+    {
+      "ref": "BomRef.9284118856339655.3968436600681654"
+    },
+    {
+      "ref": "BomRef.9300411911052899.6362909521103124"
+    },
+    {
+      "ref": "BomRef.9655619248822075.6144410564469012"
+    },
+    {
+      "ref": "BomRef.9751863934365869.6861096634154996"
+    }
+  ],
+  "metadata": {
+    "timestamp": "2026-11-21T11:24:31.489058+00:00"
+  },
+  "serialNumber": "urn:uuid:e8dde675-7121-4b03-9c0e-652ebc2177d2",
+  "version": 1,
+  "$schema": "http://cyclonedx.org/schema/bom-1.4.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4"
+}
