@@ -8,6 +8,7 @@ import os
 import queue
 import shutil
 import sys
+import tempfile
 import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -47,7 +48,27 @@ def can_groups(mdf):
     return out
 
 
-def _group_frames(mdf, kind, gi, ci, total, start):
+def bus_base(mdf, groups):
+    """0 if the logger numbers its buses from 0 (e.g. Vector VN16xx writes
+    BusChannel 0 for CAN 1), else 1. Decided once for the whole file so that
+    every MDF bus keeps its own BLF channel and they are never merged."""
+    low = None
+    for kind, gi, ci, total in groups:
+        name = f"{kind}.BusChannel"
+        if not total or not any(g == gi for g, _ in mdf.whereis(name)):
+            continue
+        for off in range(0, total, CHUNK):
+            v = mdf.get(name, group=gi, raw=True, record_offset=off,
+                        record_count=CHUNK).samples
+            if len(v):
+                m = int(v.min())
+                low = m if low is None else min(low, m)
+            if low == 0:
+                return 0
+    return 1
+
+
+def _group_frames(mdf, kind, gi, ci, total, start, base=1):
     """Frames of one MDF bus-logging group, in time order, read CHUNK at a
     time so only one chunk is ever in memory."""
     import can
@@ -81,7 +102,7 @@ def _group_frames(mdf, kind, gi, ci, total, start):
             aid = raw_id & 0x1FFFFFFF
             ext = bool(raw_id & 0x80000000) or (
                 bool(ide[i]) if ide is not None else aid > 0x7FF)
-            bus = int(ch[i]) if ch is not None else 1
+            bus = int(ch[i]) if ch is not None else base
             yield can.Message(
                 timestamp=start + float(t[i]), arbitration_id=aid,
                 is_extended_id=ext,
@@ -89,20 +110,23 @@ def _group_frames(mdf, kind, gi, ci, total, start):
                 bitrate_switch=bool(brs[i]) if brs is not None else False,
                 error_state_indicator=bool(esi[i]) if esi is not None else False,
                 is_rx=not bool(dr[i]) if dr is not None else True,
-                # MDF counts buses from 1; python-can's BLF writer adds 1 itself
-                channel=max(bus - 1, 0),
+                # python-can's BLF writer adds 1: MDF bus `base` -> CAN 1
+                channel=bus - base,
                 dlc=int(dlc[i]) if remote and dlc is not None else size,
                 data=b"" if remote or data is None else bytes(data[i][:size]),
                 check=False)
         del sig, rec, t
 
 
-def iter_can_frames(mdf, groups=None):
+def iter_can_frames(mdf, groups=None, base=None):
     """Every raw CAN frame of the file (all groups, all buses), by time."""
     import heapq
     start = mdf.header.start_time.timestamp()
-    streams = [_group_frames(mdf, kind, gi, ci, n, start)
-               for kind, gi, ci, n in (groups or can_groups(mdf))]
+    groups = groups or can_groups(mdf)
+    if base is None:
+        base = bus_base(mdf, groups)
+    streams = [_group_frames(mdf, kind, gi, ci, n, start, base)
+               for kind, gi, ci, n in groups]
     return heapq.merge(*streams, key=lambda m: m.timestamp)
 
 
@@ -131,15 +155,16 @@ def same_frame(a, b):
             and abs(a.timestamp - b.timestamp) < 1e-6)
 
 
-def convert_file(src, dst, progress=None):
+def convert_file(src, dst, progress=None, on_temp=None):
     """Read the raw CAN frames of `src` with asammdf, write them to a Vector
     BLF file `dst`. Works in chunks, so file size does not matter for memory.
 
     The result is written to a temporary file first, re-opened and compared
     frame by frame with the source, and only then renamed to `dst`, so a failed
     run never leaves a broken file. `progress(phase, done, total)` is called
-    now and then. Returns (frames_in, frames_out, fd_frames, buses,
-    [(type, in, out), ...]).
+    now and then; `on_temp(path)` gets the temporary file's name. Returns
+    (frames_in, frames_out, fd_frames, buses, [(type, in, out), ...],
+    unfinalized, {mdf bus: BLF CAN channel}).
     """
     import can
     from asammdf import MDF
@@ -153,20 +178,30 @@ def convert_file(src, dst, progress=None):
                       f"{fmt_size(need)}, have {fmt_size(free)}).")
     report = progress or (lambda *a: None)
 
-    tmp = os.path.splitext(dst)[0] + ".partial.blf"
+    with open(src, "rb") as f:
+        unfinalized = f.read(8) == b"UnFinMF "
+    # unique temp file, created exclusively (never follows a planted symlink,
+    # never touches an existing file of the user)
+    folder, name = os.path.split(os.path.abspath(dst))
+    fd_tmp, tmp = tempfile.mkstemp(prefix=f".{name}.", suffix=".partial",
+                                   dir=folder)
     try:
+        if on_temp:
+            on_temp(tmp)
         with MDF(src) as mdf:  # original is only read
             groups = can_groups(mdf)
             total = sum(g[3] for g in groups)
             if not total:
                 raise ValueError(NO_CAN_MSG)
+            base = bus_base(mdf, groups)
             frames_in = fd = 0
             buses = set()
             t_in = [0] * len(FRAME_TYPES)
             t_out = [0] * len(FRAME_TYPES)
             report("Writing", 0, total)
-            with can.BLFWriter(tmp) as out:
-                for msg in iter_can_frames(mdf, groups):
+            with can.BLFWriter(os.fdopen(fd_tmp, "wb")) as out:
+                fd_tmp = None
+                for msg in iter_can_frames(mdf, groups, base):
                     out.on_message_received(msg)
                     frames_in += 1
                     fd += msg.is_fd
@@ -174,9 +209,12 @@ def convert_file(src, dst, progress=None):
                     buses.add(msg.channel)
                     if not frames_in % CHUNK:
                         report("Writing", frames_in, total)
+            if frames_in != total:
+                raise ValueError(f"The file lists {total:,} frames but only "
+                                 f"{frames_in:,} could be read. It is damaged.")
             # re-open the result and compare every frame with the source
             frames_out = 0
-            source = iter_can_frames(mdf, groups)
+            source = iter_can_frames(mdf, groups, base)
             report("Verifying", 0, frames_in)
             for got in can.BLFReader(tmp):
                 exp = next(source, None)
@@ -193,10 +231,13 @@ def convert_file(src, dst, progress=None):
                                  f"written, {frames_out} read back.")
         os.replace(tmp, dst)
     finally:
-        if os.path.exists(tmp):
+        if fd_tmp is not None:
+            os.close(fd_tmp)
+        if os.path.lexists(tmp):
             os.remove(tmp)
     return (frames_in, frames_out, fd, len(buses),
-            list(zip(FRAME_TYPES, t_in, t_out)))
+            list(zip(FRAME_TYPES, t_in, t_out)), unfinalized,
+            {b + base: b + 1 for b in sorted(buses)})
 
 
 def memory_limit_bytes(src):
@@ -215,7 +256,8 @@ def _worker(src, dst, q):
     the parser can be cancelled without freezing or killing the app."""
     try:
         q.put(("ok", convert_file(
-            src, dst, lambda *p: q.put(("progress", p)))))
+            src, dst, lambda *p: q.put(("progress", p)),
+            lambda path: q.put(("tmp", path)))))
     except BaseException as exc:
         q.put(("err", f"{type(exc).__name__}: {exc}"))
 
@@ -405,6 +447,7 @@ class App(tk.Tk):
         self.q = ctx.Queue()
         self.t0 = time.time()
         self.progress = None
+        self.tmp = None
         self.proc = ctx.Process(target=_worker, args=(self.src, dst, self.q),
                                 daemon=True)
         self.proc.start()
@@ -441,9 +484,15 @@ class App(tk.Tk):
         return True
 
     def cleanup_partial(self):
-        tmp = os.path.splitext(self.dst)[0] + ".partial.blf"
+        """Remove the temp file of a killed converter (it cannot do it)."""
+        if self.q is not None:
+            try:
+                self.drain(block=False)      # pick up a late "tmp" message
+            except (OSError, ValueError, EOFError):
+                pass
+        tmp, self.tmp = getattr(self, "tmp", None), None
         try:
-            if os.path.exists(tmp):
+            if tmp and os.path.lexists(tmp):
                 os.remove(tmp)
         except OSError:
             pass
@@ -501,16 +550,19 @@ class App(tk.Tk):
                     kind, payload = self.q.get_nowait()
             except queue.Empty:
                 return None
-            if kind != "progress":
+            if kind == "tmp":
+                self.tmp = payload
+            elif kind != "progress":
                 return kind, payload
-            self.progress = payload
+            else:
+                self.progress = payload
 
     def done(self, counts, error):
         self.finish_ui()
         if error is not None:
             self.result.config(text=f"Conversion failed:\n{error}", fg="red")
             return
-        fi, fo, fd, buses, types = counts
+        fi, fo, fd, buses, types, unfinalized, bus_map = counts
         ok = fi == fo and all(i == o for _, i, o in types)
         same = "OK - all frames match" if ok else \
             "WARNING - frame counts differ"
@@ -521,7 +573,13 @@ class App(tk.Tk):
                   f"{rows}"
                   f"{'-' * 44}\n"
                   f"{'Total':<20}{fi:>12,}{fo:>12,}\n\n"
-                  f"CAN buses   :  {buses}\n{same}"),
+                  f"CAN buses   :  {buses}  ("
+                  + ", ".join(f"MDF bus {m} -> CAN {c}" for m, c in bus_map.items())
+                  + f")\n{same}"
+                  + ("\n\nNote: the input file was not finalized by the logger.\n"
+                     "If the recording was cut off (power loss, card removed),\n"
+                     "frames after the cut are not in the file and cannot be\n"
+                     "converted." if unfinalized else "")),
             fg="green" if same.startswith("OK") else "orange")
         self.view_btn.config(state="normal")
 

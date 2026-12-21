@@ -41,6 +41,7 @@ Without Python on your PC you can use the GitHub workflow instead: *Actions -> B
 pip install -r requirements-lock.txt
 python convert_app.py
 python tests\vapt_tests.py
+python -m unittest tests.test_accuracy -v
 ```
 
 ## Notes
@@ -50,7 +51,11 @@ python tests\vapt_tests.py
   BLF cannot store decoded signals (e.g. EngineRPM, A2L/XCP values): open the BLF in CANalyzer/CANoe with your DBC.
 - A file that contains only decoded signals (no raw CAN frames) is refused with a clear message.
 - LIN / FlexRay / Ethernet frames are not converted.
-- Channel numbers are kept: MDF bus 1 = CAN 1 in the BLF.
+- Bus numbers: loggers that count from 1 keep their number (MDF bus 1 = CAN 1). Loggers that count from 0
+  (e.g. Vector VN16xx: bus 0, 1) are shifted so every bus keeps its own channel (bus 0 = CAN 1, bus 1 = CAN 2).
+  The result window shows the mapping.
+- Files the logger did not finalize (power loss, card removed) are converted, with a note that frames after
+  the cut cannot be recovered.
 
 ## Folder
 ```
