@@ -54,8 +54,8 @@ python -m unittest tests.test_accuracy -v
 - Bus numbers: loggers that count from 1 keep their number (MDF bus 1 = CAN 1). Loggers that count from 0
   (e.g. Vector VN16xx: bus 0, 1) are shifted so every bus keeps its own channel (bus 0 = CAN 1, bus 1 = CAN 2).
   The result window shows the mapping.
-- Files the logger did not finalize (power loss, card removed) are converted, with a note that frames after
-  the cut cannot be recovered.
+- Files the logger did not finalize (power loss, card removed) are converted. Frames after a cut are not in
+  the file and cannot be recovered.
 
 ## Folder
 ```

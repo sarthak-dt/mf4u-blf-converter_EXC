@@ -562,7 +562,7 @@ class App(tk.Tk):
         if error is not None:
             self.result.config(text=f"Conversion failed:\n{error}", fg="red")
             return
-        fi, fo, fd, buses, types, unfinalized, bus_map = counts
+        fi, fo, fd, buses, types, _unfinalized, bus_map = counts
         ok = fi == fo and all(i == o for _, i, o in types)
         same = "OK - all frames match" if ok else \
             "WARNING - frame counts differ"
@@ -575,11 +575,7 @@ class App(tk.Tk):
                   f"{'Total':<20}{fi:>12,}{fo:>12,}\n\n"
                   f"CAN buses   :  {buses}  ("
                   + ", ".join(f"MDF bus {m} -> CAN {c}" for m, c in bus_map.items())
-                  + f")\n{same}"
-                  + ("\n\nNote: the input file was not finalized by the logger.\n"
-                     "If the recording was cut off (power loss, card removed),\n"
-                     "frames after the cut are not in the file and cannot be\n"
-                     "converted." if unfinalized else "")),
+                  + f")\n{same}"),
             fg="green" if same.startswith("OK") else "orange")
         self.view_btn.config(state="normal")
 

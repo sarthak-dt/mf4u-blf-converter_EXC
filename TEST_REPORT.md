@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-21 |
-| Branch | `security-tests` (local only, not pushed) |
+| Code version | `main`, commit `9879767` |
 | Scope | `convert_app.py`, `tests/`, `.github/workflows/build.yml`, lock files, the built `.exe` |
 | Test platform | Linux (Ubuntu, kernel 6.8), Python 3.10, asammdf 8.8.x, python-can 4.6.1 |
 | Client files | Read in place from the local Downloads folder. None were copied into the repo, uploaded or sent anywhere. |
@@ -16,13 +16,13 @@ This report lists only what was actually run. Section 7 lists what was not teste
 |---|---|---|---|
 | F1 | Wrong bus numbers: loggers that count buses from 0 had bus 0 and bus 1 merged into CAN 1 | **High** | Fixed |
 | F2 | The temp file had a fixed, predictable name (`<output>.partial.blf`). A planted symlink there got the victim file overwritten, and a user's own file with that name was overwritten and then deleted | **Medium** | Fixed |
-| F3 | Partial conversion reported as plain success: a cut-off (unfinalized) logger file showed "OK - all frames match" with no warning | **Medium** | Fixed (warning added; lost frames cannot be recovered) |
+| F3 | Partial conversion reported as plain success: a cut-off (unfinalized) logger file showed "OK - all frames match" with no warning | **Medium** | Accepted: the app detects unfinalized files, but the on-screen note is hidden by product decision (2026-12-23) |
 | F4 | No check that the number of frames read equals the number of frames the file declares | Low | Fixed (hardening) |
 | F5 | The self-verification uses the same reader for source and output, so it cannot catch mapping errors such as F1 | Low | Mitigated: new independent BLF reader test |
 | F6 | The released `.exe` is not code-signed | Low | Open (company certificate needed) |
 | F7 | The `.exe` contains the app as Python bytecode, which can be decompiled. "No source code" is not IP protection | Info | Open (accepted risk) |
 | F8 | The released zip holds a one-file exe, while the GitHub workflow builds a folder (onedir). The build source is unclear | Info | Open |
-| F9 | The released `.exe` was built before F1 to F4 were fixed | High (for the release) | **Rebuild needed** |
+| F9 | The previously released `.exe` was built before F1 to F4 were fixed | High (for the release) | Fix pushed to `main`; **rebuild and re-sign the exe before release** |
 
 Test totals after the fixes:
 - `tests/test_accuracy.py` (new): 21 tests, **21 passed** (run with the real files enabled)
@@ -72,7 +72,7 @@ The synthetic MDF files are built in the test with known frames (the ground trut
 | Empty | MDF with no groups: clean error, no output | Pass |
 | Empty | 0-byte file: clean error, folder unchanged | Pass |
 | Corrupted | Finalized file cut at 30, 60, 90 and 99%: error, no output, no temp | Pass |
-| Corrupted | Unfinalized `D1F9.mf4u` cut at 10, 50 and 90%: converted the readable part and said "OK" with no warning | **F3**: now reports "input file was not finalized" |
+| Corrupted | Unfinalized `D1F9.mf4u` cut at 10, 50 and 90%: converted the readable part and said "OK" with no warning | **F3**: detected in code (`convert_file` result); note not shown on screen by product decision |
 | Fuzzing | 40 bit-flipped copies of `can_sample.mf4u`: 13 converted (output parses, in = out), 27 clean errors, 0 crashes, 0 leftovers | Pass |
 | Fuzzing | VAPT V1: 44 hostile files (truncated, random, zero-filled, PE/ZIP headers, ...): no crash, no leftover | Pass |
 | Paths | Output is a folder, output equals input, output is a hardlink or symlink to the input | Pass (blocked, input unchanged) |
@@ -84,7 +84,7 @@ The synthetic MDF files are built in the test with known frames (the ground trut
 | Temp files | Exception in the middle of writing, and a forced verification mismatch: nothing left, nothing saved | Pass |
 | Temp files | Converter process killed while writing (Cancel / memory guard): the UI cleanup removes the temp file | Pass |
 | UI (VAPT V6 to V10) | Missing icons, double-click, Cancel, normal conversion with the result check, memory guard on a 30 MB limit | Pass |
-| UI | Result window shows the per-type table, the bus mapping ("MDF bus 0 -> CAN 1") and the unfinalized note | Checked by rendering the `D1F9.mf4u` result |
+| UI | Result window shows the per-type table, and the bus mapping ("MDF bus 0 -> CAN 1") | Checked by rendering the `D1F9.mf4u` result |
 | Isolation (VAPT V3) | Audit hook: no socket, no process start during conversion | Pass |
 
 ## 5. Fixes made (in `convert_app.py`)
@@ -96,9 +96,9 @@ The synthetic MDF files are built in the test with known frames (the ground trut
 2. **F2, temp file.** The temp file is now created with `tempfile.mkstemp()` in the output folder.
    - It is a random, exclusively created name (`.<output>.XXXX.partial`), so it never follows a symlink and never touches an existing file.
    - The worker sends the temp file's name to the UI, so Cancel and the memory guard delete exactly that file.
-3. **F3, unfinalized input.** The app detects the `UnFinMF` header and adds a note to the result: frames after a cut cannot be recovered.
+3. **F3, unfinalized input.** The app detects the `UnFinMF` header and returns it in the conversion result. The on-screen note was later hidden on request, so the user is not warned.
 4. **F4, frame count.** If fewer frames are read than the file declares, the conversion fails with "file is damaged".
-5. README updated (bus mapping and the unfinalized note). New test files: `tests/test_accuracy.py` and `tests/blf_reference_reader.py`.
+5. README updated (bus mapping). New test files: `tests/test_accuracy.py` and `tests/blf_reference_reader.py`.
 
 Run the tests with:
 ```
