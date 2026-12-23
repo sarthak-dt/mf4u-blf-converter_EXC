@@ -12,10 +12,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r requirements-lock.txt -r requirements-build-lock.txt
-      # Folder build: fewer antivirus warnings, and the LGPL python-can library stays replaceable
-      - run: pyinstaller --onedir --noconfirm --clean --windowed --name DriveTech_MF4U_to_BLF_Converter --icon assets/stellar.ico --add-data "assets;assets" --add-data "THIRD_PARTY_LICENSES.md;." --version-file version_info.txt --collect-all asammdf convert_app.py
-      - run: certutil -hashfile dist/DriveTech_MF4U_to_BLF_Converter/DriveTech_MF4U_to_BLF_Converter.exe SHA256
+      # One-file build: a single .exe for the client (no _internal folder)
+      - run: pyinstaller --onefile --noconfirm --clean --windowed --name DriveTech_MF4U_to_BLF_Converter --icon assets/stellar.ico --add-data "assets;assets" --add-data "THIRD_PARTY_LICENSES.md;." --version-file version_info.txt --collect-all asammdf convert_app.py
+      - run: certutil -hashfile dist/DriveTech_MF4U_to_BLF_Converter.exe SHA256
       - uses: actions/upload-artifact@v5
         with:
           name: DriveTech_MF4U_to_BLF_Converter
-          path: dist/DriveTech_MF4U_to_BLF_Converter/
+          path: dist/DriveTech_MF4U_to_BLF_Converter.exe
