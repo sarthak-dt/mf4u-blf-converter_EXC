@@ -1,6 +1,8 @@
 name: Build Windows EXE
 on:
   workflow_dispatch:
+  push:
+    branches: [main]        # every push to main builds a fresh exe automatically
 permissions:
   contents: read
 jobs:
@@ -12,10 +14,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --require-hashes -r requirements-lock.txt -r requirements-build-lock.txt
-      # One-file build: a single .exe for the client (no _internal folder)
+      # One-file build: ONE .exe for the client, no _internal folder
       - run: pyinstaller --onefile --noconfirm --clean --windowed --name DriveTech_MF4U_to_BLF_Converter --icon assets/stellar.ico --add-data "assets;assets" --add-data "THIRD_PARTY_LICENSES.md;." --version-file version_info.txt --collect-all asammdf convert_app.py
-      - run: certutil -hashfile dist/DriveTech_MF4U_to_BLF_Converter.exe SHA256
+      # Safety check: stop if the build is not a real single exe
+      - shell: pwsh
+        run: |
+          if (Test-Path dist/DriveTech_MF4U_to_BLF_Converter) { throw "Folder build found - expected a single exe" }
+          $exe = Get-Item dist/DriveTech_MF4U_to_BLF_Converter.exe
+          if ($exe.Length -lt 25MB) { throw "exe is only $([math]::Round($exe.Length/1MB)) MB - not a complete single exe" }
+          "Single exe OK: $([math]::Round($exe.Length/1MB)) MB"
+          certutil -hashfile $exe.FullName SHA256
       - uses: actions/upload-artifact@v5
         with:
-          name: DriveTech_MF4U_to_BLF_Converter
+          name: MF4U_BLF_Converter_SingleEXE
           path: dist/DriveTech_MF4U_to_BLF_Converter.exe
+          if-no-files-found: error
